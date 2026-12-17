@@ -68,6 +68,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     except ErreurBanc as exc:
         print(f"banc : erreur : {exc}", file=sys.stderr)
         return 2
+    except KeyboardInterrupt:
+        print("banc : interrompu.", file=sys.stderr)
+        return 130
     return 0
 
 

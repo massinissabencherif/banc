@@ -10,6 +10,7 @@ commande_noter = "sh epreuve/noter.sh"
 mode_verdict = "non-regression"
 passages = 2
 figer = ["tests"]
+cas_attendus = "champion"
 
 [metrique]
 nom = "tests réussis"

@@ -14,7 +14,8 @@ def scores_junit(fichier: Path) -> dict[str, int]:
     scores: dict[str, int] = {}
     for cas in racine.iter("testcase"):
         cle = f"{cas.get('classname', '')}::{cas.get('name', '')}"
-        scores[cle] = int(not any(cas.find(etat) is not None for etat in ("failure", "error", "skipped")))
+        reussi = int(not any(cas.find(etat) is not None for etat in ("failure", "error", "skipped")))
+        scores[cle] = min(scores.get(cle, 1), reussi)
     return scores
 
 

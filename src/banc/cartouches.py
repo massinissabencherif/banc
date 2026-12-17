@@ -10,13 +10,14 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from .erreurs import ErreurBanc
+from .validation import nom_cas_valide
 
 NOM_CARTOUCHE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
-_CLE_CAS = re.compile(r"^[\w.:/\[\]-]{1,200}$")
 _CLES = {
     "nom", "description", "version", "image", "reseau", "duree", "memoire", "cpus",
     "commande_noter", "metrique", "mode_verdict", "passages", "gain_minimal",
     "score_echec", "seuil_reference", "garde_fous", "poids", "figer",
+    "cas_attendus", "cas",
 }
 _CLES_REQUISES = {
     "nom", "description", "version", "image", "duree", "memoire", "cpus",
@@ -46,6 +47,8 @@ class Cartouche:
     garde_fous: dict[str, float] = field(default_factory=dict)
     poids: dict[str, float] = field(default_factory=dict)
     figer: tuple[str, ...] = ()
+    cas_attendus: str = "champion"
+    cas: tuple[str, ...] = ()
 
     @property
     def valeur_echec(self) -> float:
@@ -140,6 +143,10 @@ def charger_cartouche(depot_banc: Path, nom: str) -> Cartouche:
     mode = data["mode_verdict"]
     if mode not in {"non-regression", "statistique"}:
         raise ErreurBanc("mode_verdict doit valoir non-regression ou statistique")
+    if mode == "non-regression" and (metrique_type != "binaire" or sens != "max"):
+        raise ErreurBanc("non-regression exige une métrique binaire avec sens = 'max'")
+    if metrique_type == "binaire" and sens == "min":
+        raise ErreurBanc("une métrique binaire ne peut pas avoir sens = 'min'")
     passages = data.get("passages", 2 if mode == "non-regression" else 5)
     if type(passages) is not int or passages < 1:
         raise ErreurBanc("passages doit être un entier strictement positif")
@@ -154,9 +161,13 @@ def charger_cartouche(depot_banc: Path, nom: str) -> Cartouche:
     seuil = data.get("seuil_reference")
     if seuil is not None:
         seuil = _nombre(seuil, "seuil_reference")
+    if metrique_type == "continu" and sens == "min" and seuil is not None and score_echec <= seuil:
+        raise ErreurBanc("score_echec doit être supérieur à seuil_reference pour une métrique à minimiser")
     garde_fous = data.get("garde_fous", {})
     if not isinstance(garde_fous, dict):
         raise ErreurBanc("garde_fous doit être une table")
+    if mode == "non-regression" and garde_fous:
+        raise ErreurBanc("garde_fous est interdit en mode non-regression")
     gardes: dict[str, float] = {}
     for cle, valeur in garde_fous.items():
         if not isinstance(cle, str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,100}_(min|max)", cle):
@@ -167,7 +178,7 @@ def charger_cartouche(depot_banc: Path, nom: str) -> Cartouche:
         raise ErreurBanc("poids doit être une table")
     poids_valides: dict[str, float] = {}
     for cle, valeur in poids.items():
-        if not isinstance(cle, str) or not _CLE_CAS.fullmatch(cle):
+        if not nom_cas_valide(cle):
             raise ErreurBanc(f"clé de poids invalide : {cle!r}")
         poids_valides[cle] = _nombre(valeur, f"poids.{cle}", positif=True, nul_admis=False)
     figer = data.get("figer", [])
@@ -176,8 +187,39 @@ def charger_cartouche(depot_banc: Path, nom: str) -> Cartouche:
     dossiers = tuple(_dossier_fige(item) for item in figer)
     if len(set(dossiers)) != len(dossiers):
         raise ErreurBanc("figer contient un dossier en double")
+    cas_attendus = data.get("cas_attendus", "champion")
+    if cas_attendus not in {"declares", "champion"}:
+        raise ErreurBanc("cas_attendus doit valoir declares ou champion")
+    cas_data = data.get("cas", [])
+    if not isinstance(cas_data, list) or not all(nom_cas_valide(item) for item in cas_data):
+        raise ErreurBanc("cas doit être une liste de noms de cas valides")
+    if len(set(cas_data)) != len(cas_data):
+        raise ErreurBanc("cas contient un nom en double")
+    if cas_attendus == "declares" and not cas_data:
+        raise ErreurBanc("cas_attendus = 'declares' exige une liste cas non vide")
+    if cas_attendus == "champion" and cas_data:
+        raise ErreurBanc("cas n'est permis qu'avec cas_attendus = 'declares'")
     return Cartouche(
-        nom, description, 1, image, reseau, duree, memoire, cpus, commande,
-        metrique_nom, metrique_type, sens, mode, passages, gain, score_echec,
-        seuil, gardes, poids_valides, dossiers,
+        nom=nom,
+        description=description,
+        version=1,
+        image=image,
+        reseau=reseau,
+        duree=duree,
+        memoire=memoire,
+        cpus=cpus,
+        commande_noter=commande,
+        metrique_nom=metrique_nom,
+        metrique_type=metrique_type,
+        sens=sens,
+        mode_verdict=mode,
+        passages=passages,
+        gain_minimal=gain,
+        score_echec=score_echec,
+        seuil_reference=seuil,
+        garde_fous=gardes,
+        poids=poids_valides,
+        figer=dossiers,
+        cas_attendus=cas_attendus,
+        cas=tuple(cas_data),
     )
