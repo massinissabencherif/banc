@@ -1,0 +1,17 @@
+nom = "tests-python"
+description = "Détection de régressions dans une suite de tests Python figée"
+version = 1
+image = "python"
+reseau = "paquets"
+duree = 900
+memoire = 3072
+cpus = 2
+commande_noter = "sh epreuve/noter.sh"
+mode_verdict = "non-regression"
+passages = 2
+figer = ["tests"]
+
+[metrique]
+nom = "tests réussis"
+type = "binaire"
+sens = "max"
