@@ -21,6 +21,7 @@ build-backend = "uv_build"
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
+testpaths = ["tests"]
 
 [tool.uv.sources]
 calculateur = { path = "../calculateur", editable = true }
