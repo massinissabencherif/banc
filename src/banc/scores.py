@@ -5,17 +5,15 @@ from __future__ import annotations
 import json
 import math
 import re
+import stat
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from .erreurs import ErreurBanc
+from .validation import nom_cas_valide
 
 TAILLE_SCORE_MAX = 5 * 1024 * 1024
-# Nom de cas : identifiant libre (tests paramétrés : espaces, parenthèses, accents), sans caractère de contrôle.
-_CLE_CAS = re.compile(r"^[^\x00-\x1f\x7f]{1,300}$")
-
-
 @dataclass(frozen=True)
 class Score:
     cas: dict[str, float]
@@ -39,9 +37,12 @@ def _nombre(valeur: Any, contexte: str) -> float:
 def lire_score(fichier: Path, type_metrique: str | None = None) -> Score:
     """Lit un score sans jamais charger plus de 5 Mio en mémoire."""
     try:
-        taille = fichier.stat().st_size
+        informations = fichier.lstat()
     except OSError as exc:
         raise ErreurBanc("score.json absent ou inaccessible") from exc
+    if not stat.S_ISREG(informations.st_mode) or fichier.is_symlink():
+        raise ErreurBanc("score.json doit être un fichier ordinaire, pas un lien")
+    taille = informations.st_size
     if taille > TAILLE_SCORE_MAX:
         raise ErreurBanc("score.json dépasse la limite de 5 Mo")
     try:
@@ -60,7 +61,7 @@ def lire_score(fichier: Path, type_metrique: str | None = None) -> Score:
         raise ErreurBanc("score.json.cas doit être un objet")
     cas: dict[str, float] = {}
     for cle, valeur in data["cas"].items():
-        if not isinstance(cle, str) or not _CLE_CAS.fullmatch(cle):
+        if not nom_cas_valide(cle):
             raise ErreurBanc(f"clé de cas invalide : {cle!r}")
         nombre = _nombre(valeur, f"score du cas {cle!r}")
         if type_metrique == "binaire" and nombre not in (0.0, 1.0):

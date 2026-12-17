@@ -17,6 +17,9 @@ class Variante:
     depot: Path
     ref: str = "HEAD"
 
+    def __post_init__(self) -> None:
+        valider_ref(self.ref)
+
     def __str__(self) -> str:
         return f"{self.depot}@{self.ref}"
 
@@ -46,7 +49,10 @@ def analyser_variante(texte: str, *, base: Path | None = None) -> Variante:
     )
     if resultat.returncode != 0:
         raise ErreurBanc(f"{chemin} n'est pas un dépôt git existant")
-    return Variante(Path(resultat.stdout.strip()).resolve(), ref)
+    variante = Variante(Path(resultat.stdout.strip()).resolve(), ref)
+    if empreinte(variante) is None:
+        raise ErreurBanc(f"référence git introuvable : {ref!r} dans {variante.depot}")
+    return variante
 
 
 def empreinte(variante: Variante) -> str | None:
