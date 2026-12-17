@@ -1,0 +1,32 @@
+[project]
+name = "banc"
+version = "0.1.0"
+description = "Banc d'essai de la Forge"
+readme = "README.md"
+authors = [
+    { name = "Massinissa Bencherif", email = "167068294+massinissabencherif@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "calculateur",
+    "enclume",
+]
+
+[project.scripts]
+banc = "banc.__main__:main"
+
+[build-system]
+requires = ["uv_build>=0.13.15,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+
+[tool.uv.sources]
+calculateur = { path = "../calculateur", editable = true }
+enclume = { path = "../enclume", editable = true }
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
