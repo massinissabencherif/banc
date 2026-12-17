@@ -12,7 +12,8 @@ from typing import Any
 from .erreurs import ErreurBanc
 
 TAILLE_SCORE_MAX = 5 * 1024 * 1024
-_CLE_CAS = re.compile(r"^[\w.:/\[\]-]{1,200}$")
+# Nom de cas : identifiant libre (tests paramétrés : espaces, parenthèses, accents), sans caractère de contrôle.
+_CLE_CAS = re.compile(r"^[^\x00-\x1f\x7f]{1,300}$")
 
 
 @dataclass(frozen=True)

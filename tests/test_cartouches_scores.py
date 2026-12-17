@@ -64,7 +64,6 @@ def test_refs_piegees_refusees(ref: str) -> None:
         b'{"cas":{"a":Infinity}}',
         b'{"cas":{"a":true}}',
         ('{"cas":{"a":' + "9" * 400 + "}}").encode(),
-        json.dumps({"cas": {"cle espace": 1}}).encode(),
     ],
 )
 def test_score_json_piege_refuse(tmp_path: Path, contenu: bytes) -> None:
@@ -87,3 +86,22 @@ def test_score_valide_details_et_binaire(tmp_path: Path) -> None:
     score = lire_score(fichier, "binaire")
     assert score.cas == {"a::b[1]": 1.0}
     assert score.details == {"rappel": 0.9}
+
+
+def test_noms_de_tests_parametres_acceptes(tmp_path):
+    import json
+    from banc.scores import lire_score
+    chemin = tmp_path / "score.json"
+    cles = ["tests.t::test_x[0-0-0 nouveauté (0 déjà vue)]", "tests.t::test_y[a\\\\xe9 b]", "t::z[forme inattendue]"]
+    chemin.write_text(json.dumps({"cas": {c: 1 for c in cles}}))
+    assert set(lire_score(chemin).cas) == set(cles)
+
+
+def test_nom_de_cas_avec_caractere_de_controle_refuse(tmp_path):
+    import json
+    import pytest
+    from banc.scores import lire_score
+    chemin = tmp_path / "score.json"
+    chemin.write_text(json.dumps({"cas": {"a\nb": 1}}))
+    with pytest.raises(Exception):
+        lire_score(chemin)
